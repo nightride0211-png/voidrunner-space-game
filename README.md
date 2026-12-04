@@ -1,8 +1,13 @@
 # Voidrunner — Starlight Salvage
 
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/nightride0211-png/voidrunner-space-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/nightride0211-png/voidrunner-space-game/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+
 A complete, original, offline space exploration game for the desktop browser,
 built for the make.fun bounty **"Make the best space exploration game"**
-($175, 50 places paid).
+($175, 50 places paid). Bounty page:
+https://make.fun/bounty/best-space-exploration-game-20261204-1200
 
 You are a salvage pilot, the Voidrunner, working the eight systems of a
 procedurally generated sector. Chart every system, mine ore from its planets,
