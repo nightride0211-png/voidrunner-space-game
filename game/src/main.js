@@ -44,13 +44,16 @@ function saveBest(value) {
   }
 }
 
-/** Turn a world click into a course: a planet, a station, a system star, or open space. */
+/** Turn a world click into a course: a planet, a derelict, a station, a system star, or open space. */
 function pickCourse(x, y) {
   const state = world.state;
   for (const system of state.systems) {
     for (const planet of system.planets) {
       if (Math.hypot(x - planet.x, y - planet.y) < planet.radius + 26) return { kind: 'planet', ref: planet };
     }
+  }
+  for (const wreck of state.derelicts) {
+    if (Math.hypot(x - wreck.x, y - wreck.y) < wreck.radius + 26) return { kind: 'derelict', ref: wreck };
   }
   for (const station of state.stations) {
     if (Math.hypot(x - station.x, y - station.y) < station.radius + 26) return { kind: 'station', ref: station };

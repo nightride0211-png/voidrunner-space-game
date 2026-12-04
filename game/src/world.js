@@ -2,7 +2,7 @@
 // star systems, a ship that flies it, and the rules that decide winning and losing.
 // Pure state in, fixed steps out: the same seed and the same inputs always replay the
 // same run, which is what the screenshot scenes and the playtests rely on.
-import { GAME, PLANET_COLORS, PLANET_NAMES, PLANET_NOTES, SHIP, SYSTEM_NAMES, WORLD } from './config.js';
+import { DERELICT_NAMES, GAME, PLANET_COLORS, PLANET_NAMES, PLANET_NOTES, SHIP, STAR_COLORS, SYSTEM_NAMES, WORLD } from './config.js';
 import { createRandom } from './random.js';
 
 export const EVENT_NONE = 0;
@@ -67,13 +67,12 @@ export function createWorld(seed) {
     }
     let nameAt = 0;
     const systems = spots.map((spot, index) => {
-      const starColors = ['#ffd9a0', '#ffe9c4', '#ffc46b', '#ffb08a', '#fff3d6'];
       const system = {
         id: index,
         name: SYSTEM_NAMES[index],
         x: spot.x,
         y: spot.y,
-        starColor: starColors[index % starColors.length],
+        starColor: STAR_COLORS[index % STAR_COLORS.length],
         starRadius: rng.range(26, 40),
         charted: false,
         planets: [],
@@ -93,6 +92,9 @@ export function createWorld(seed) {
           radius: rng.range(16, 30),
           color: PLANET_COLORS[Math.floor(rng.next() * PLANET_COLORS.length)],
           ring: rng.next() < 0.3,
+          // A rich vein mines twice as fast: a discovery that changes the route.
+          rich: hasOre && rng.next() < GAME.richChance,
+          surface: rng.int(0, 1000000),
           ore: oreMax,
           oreMax,
           note: hasOre ? rng.pick(PLANET_NOTES) : 'Barren rock. Nothing to mine here.',
@@ -118,6 +120,39 @@ export function createWorld(seed) {
       const a = rng.range(0, TAU);
       station.x = s.x + Math.cos(a) * 300;
       station.y = s.y + Math.sin(a) * 300;
+    }
+
+    // Derelict freighters: dead ships worth finding, each holding salvage ore.
+    // They sit well off the planet lanes of two far systems, so finding one is
+    // a detour that pays for itself.
+    const derelictNames = [...DERELICT_NAMES];
+    for (let i = derelictNames.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng.next() * (i + 1));
+      [derelictNames[i], derelictNames[j]] = [derelictNames[j], derelictNames[i]];
+    }
+    const derelicts = [];
+    // Belt-free far systems only: systems 1, 3 and 6 hold asteroid belts, and
+    // a salvage site inside a belt gets its pilot knocked about too much to
+    // strip. Systems 4 and 7 are clear, so the detour is a choice, not a trap.
+    const derelictSystems = [4, 7];
+    for (let i = 0; i < GAME.derelicts; i += 1) {
+      const s = systems[derelictSystems[i % derelictSystems.length]];
+      const a = rng.range(0, TAU);
+      const r = rng.range(430, 520);
+      derelicts.push({
+        id: `derelict-${i}`,
+        name: derelictNames[i % derelictNames.length],
+        systemId: s.id,
+        x: s.x + Math.cos(a) * r,
+        y: s.y + Math.sin(a) * r,
+        radius: 16,
+        ore: GAME.derelictOre,
+        oreMax: GAME.derelictOre,
+        note: 'A dead freighter, holds intact. Salvageable.',
+        surveyed: false,
+        isDerelict: true,
+        rot: rng.range(0, TAU),
+      });
     }
 
     const asteroids = [];
@@ -172,6 +207,7 @@ export function createWorld(seed) {
       },
       systems,
       stations,
+      derelicts,
       asteroids,
       stars,
       nebulae,
@@ -187,7 +223,7 @@ export function createWorld(seed) {
       adrift: 0,
       shake: 0,
       particles: [],
-      stats: { charted: 0, surveyed: 0, mined: 0, flown: 0 },
+      stats: { charted: 0, surveyed: 0, mined: 0, flown: 0, salvaged: 0 },
       message: '',
       messageT: 0,
     };
@@ -295,6 +331,9 @@ export function createWorld(seed) {
       state.target = ctrl.setCourse;
       state.autopilot = true;
       state.docked = null;
+      // Leaving by course, like leaving by thrust: a short cooldown so the
+      // slow ship is not docked again on the next step, cancelling the course.
+      state.dockCooldown = 2;
       state.mining = false;
       state.miningTarget = null;
     }
@@ -310,8 +349,8 @@ export function createWorld(seed) {
     if (!state.docked) {
       if (state.autopilot && state.target) {
         const t = state.target;
-        const tx = t.kind === 'planet' ? t.ref.x : t.kind === 'station' ? t.ref.x : t.kind === 'system' ? t.ref.x : t.x;
-        const ty = t.kind === 'planet' ? t.ref.y : t.kind === 'station' ? t.ref.y : t.kind === 'system' ? t.ref.y : t.y;
+        const tx = t.kind === 'planet' || t.kind === 'derelict' ? t.ref.x : t.kind === 'station' ? t.ref.x : t.kind === 'system' ? t.ref.x : t.x;
+        const ty = t.kind === 'planet' || t.kind === 'derelict' ? t.ref.y : t.kind === 'station' ? t.ref.y : t.kind === 'system' ? t.ref.y : t.y;
         const d = dist(ship.x, ship.y, tx, ty);
         const want = angleTo(ship.x, ship.y, tx, ty);
         const diff = wrapAngle(want - ship.angle);
@@ -321,11 +360,11 @@ export function createWorld(seed) {
         // enough to mine or dock instead of blowing past and having to come back.
         // But a slow ship inside braking distance still creeps forward, or it
         // would stop just short of a drifting planet and never close the gap.
-        const arriveDist = t.kind === 'planet' ? SHIP.mineRange
+        const arriveDist = t.kind === 'planet' || t.kind === 'derelict' ? SHIP.mineRange
           : t.kind === 'station' ? 0
           : t.kind === 'system' ? 470 : 60;
         const stopDist = (speed * speed) / (2 * SHIP.accel * 0.7) + 30;
-        const brakeDist = (t.kind === 'planet' || t.kind === 'station') ? Math.max(stopDist, 130) : stopDist;
+        const brakeDist = (t.kind === 'planet' || t.kind === 'derelict' || t.kind === 'station') ? Math.max(stopDist, 130) : stopDist;
         const aligned = Math.abs(wrapAngle(want - ship.angle)) < 0.7;
         if (d > 46 && aligned && (d > brakeDist || (d > arriveDist && speed < 30))) {
           thrusting = true;
@@ -344,7 +383,7 @@ export function createWorld(seed) {
           : t.kind === 'point' ? (d <= arriveDist && speed < 40)
           : d <= arriveDist;
         if (arrived) {
-          if (t.kind === 'planet') {
+          if (t.kind === 'planet' || t.kind === 'derelict') {
             state.miningTarget = t.ref;
             state.mining = true;
             state.autopilot = false;
@@ -410,12 +449,21 @@ export function createWorld(seed) {
         if (!planet.surveyed && dist(ship.x, ship.y, planet.x, planet.y) < 340) {
           planet.surveyed = true;
           state.stats.surveyed += 1;
-          events |= log(`Surveyed ${planet.name} (${system.name}): ${planet.oreMax > 0 ? `${planet.oreMax} ore. ${planet.note}` : planet.note}`);
+          const rich = planet.rich ? ' Rich vein — mines twice as fast.' : '';
+          events |= log(`Surveyed ${planet.name} (${system.name}): ${planet.oreMax > 0 ? `${planet.oreMax} ore.${rich} ${planet.note}` : planet.note}`);
         }
       }
     }
+    for (const wreck of state.derelicts) {
+      if (!wreck.surveyed && dist(ship.x, ship.y, wreck.x, wreck.y) < 340) {
+        wreck.surveyed = true;
+        events |= log(`Spotted derelict ${wreck.name}: ${wreck.oreMax} ore to salvage. ${wreck.note}`);
+      }
+    }
 
-    // Mining: hold E / Space, or the autopilot's auto-mine after arriving.
+    // Mining planets and salvaging derelicts: hold E / Space, or the autopilot's
+    // auto-mine after arriving. A rich vein mines twice as fast; a derelict
+    // salvages at the salvage rate and is gone once stripped.
     const wantMine = ctrl.mine || state.mining;
     state.mining = false;
     if (wantMine && !state.docked) {
@@ -429,6 +477,10 @@ export function createWorld(seed) {
             if (p.ore > 0 && d < bestD) { bestD = d; planet = p; }
           }
         }
+        for (const wreck of state.derelicts) {
+          const d = dist(ship.x, ship.y, wreck.x, wreck.y);
+          if (wreck.ore > 0 && d < bestD) { bestD = d; planet = wreck; }
+        }
       }
       if (planet && planet.ore > 0) {
         const d = dist(ship.x, ship.y, planet.x, planet.y);
@@ -436,14 +488,21 @@ export function createWorld(seed) {
         if (d < SHIP.mineRange && sp < SHIP.mineSpeed) {
           state.mining = true;
           state.miningTarget = planet;
-          const got = Math.min(GAME.mineRate * dt, planet.ore);
+          const rate = planet.isDerelict ? GAME.salvageRate
+            : planet.rich ? GAME.mineRate * GAME.richMineMult : GAME.mineRate;
+          const got = Math.min(rate * dt, planet.ore);
           planet.ore -= got;
           ship.ore += got;
           state.stats.mined += got;
           events |= EVENT_MINE;
           spawnMine(planet);
           if (planet.ore <= 0) {
-            events |= log(`${planet.name} is mined out.`);
+            if (planet.isDerelict) {
+              state.stats.salvaged += 1;
+              events |= log(`Salvaged ${planet.name}: +${planet.oreMax} ore. Nothing left but the hull.`);
+            } else {
+              events |= log(`${planet.name} is mined out.`);
+            }
             state.miningTarget = null;
             state.mining = false;
           }
@@ -458,8 +517,10 @@ export function createWorld(seed) {
       state.miningTarget = null;
     }
 
-    // Asteroid collisions.
-    if (state.invulnerable <= 0) {
+    // Asteroid collisions. A docked ship is moored at a station and safe from
+    // the belts — otherwise a ship that docks with no ore to pay for repairs
+    // would be battered where it sits and could never leave.
+    if (!state.docked && state.invulnerable <= 0) {
       for (const rock of state.asteroids) {
         if (dist(ship.x, ship.y, rock.x, rock.y) < rock.r + SHIP.radius - 2) {
           ship.hull -= GAME.asteroidDamage;

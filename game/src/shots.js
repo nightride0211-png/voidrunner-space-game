@@ -30,16 +30,25 @@ function desiredGoal(state) {
     return { kind: 'station', ref: best };
   }
   if (ship.ore < GAME.oreTarget) {
+    // Nearest ore source wins, but a rich vein is worth a detour and a
+    // derelict's salvage is fast: weight the distance by what it pays.
     let best = null;
-    let bestD = Infinity;
+    let bestScore = Infinity;
+    const consider = (kind, ref, d) => {
+      const score = d * (ref.rich ? 0.6 : ref.isDerelict ? 0.8 : 1);
+      if (score < bestScore) { bestScore = score; best = { kind, ref }; }
+    };
     for (const system of state.systems) {
       for (const p of system.planets) {
         if (p.ore <= 0) continue;
-        const d = dist(ship.x, ship.y, p.x, p.y);
-        if (d < bestD) { bestD = d; best = p; }
+        consider('planet', p, dist(ship.x, ship.y, p.x, p.y));
       }
     }
-    if (best) return { kind: 'planet', ref: best };
+    for (const wreck of state.derelicts) {
+      if (wreck.ore <= 0) continue;
+      consider('derelict', wreck, dist(ship.x, ship.y, wreck.x, wreck.y));
+    }
+    if (best) return best;
   }
   for (const system of state.systems) {
     if (!system.charted) {
@@ -68,14 +77,18 @@ function goalKey(goal) {
 function autopilot(state, memory) {
   const goal = desiredGoal(state);
   if (state.docked) {
-    if (state.ship.fuel >= GAME.fuelMax - 0.5 && state.ship.hull >= 99) {
+    // Undock once refuelled and repaired — or once there is no ore left to
+    // pay for repairs, so a ship that docked broke and empty never waits
+    // forever for a repair it cannot buy.
+    const nothingToRepairWith = state.ship.ore <= 0.5;
+    if (state.ship.fuel >= GAME.fuelMax - 0.5 && (state.ship.hull >= 99 || nothingToRepairWith)) {
       return { thrust: 1, turn: 0, brake: false, mine: false, setCourse: null, cancelCourse: false };
     }
     return { thrust: 0, turn: 0, brake: false, mine: false, setCourse: null, cancelCourse: false };
   }
   const key = goalKey(goal);
   const idle = !state.target && !state.mining && !state.autopilot;
-  if ((goal.kind === 'planet' || goal.kind === 'station' || goal.kind === 'system') && (key !== memory.lastKey || idle)) {
+  if ((goal.kind === 'planet' || goal.kind === 'derelict' || goal.kind === 'station' || goal.kind === 'system') && (key !== memory.lastKey || idle)) {
     memory.lastKey = key;
     return { thrust: 0, turn: 0, brake: false, mine: false, setCourse: goal, cancelCourse: false };
   }

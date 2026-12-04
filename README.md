@@ -27,6 +27,7 @@ and effects are synthesized in the browser.
 | S / ↓ | Retro-burn (brake) |
 | E or Space (hold) | Mine a nearby planet — get close and slow down first |
 | Click a planet | Fly there on autopilot and mine it on arrival |
+| Click a derelict | Fly there and salvage its 25 ore |
 | Click a station | Fly there and dock — stations refuel for free and repair hull for ore |
 | Click a star | Fly there to chart its system |
 | Click empty space | Set a course to that point |
@@ -38,6 +39,9 @@ and effects are synthesized in the browser.
 - **Fuel** burns whenever you thrust. Run out away from a station and you
   drift — six seconds adrift ends the run.
 - **Ore** is mined from planets (hold E near one, slow). Planets run dry.
+  A gold-ringed planet holds a **rich vein** and mines twice as fast.
+- **Derelicts:** two dead freighters drift in the far systems, each holding
+  25 salvage ore — fly close, hold E, and strip them.
 - **Hull** takes damage from asteroid belts. Docking at a station repairs it,
   at 1 ore per 6 hull.
 - **Discovery log** (top right) records every system charted, planet surveyed
