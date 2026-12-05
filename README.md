@@ -54,9 +54,10 @@ is dealt each run. Your best haul is kept in local storage.
 
 ## Screenshots
 
-`?shot=start|play|mine|end` (with `&seed=N`) stages a scene from a real
+`?shot=start|play|mine|cover|end` (with `&seed=N`) stages a scene from a real
 played run — the same autopilot that flies the game flies the shots — so every
-screenshot is a genuine frame of the game. See `shots.json`.
+screenshot is a genuine frame of the game. The cover is a mid-game frame
+(ore aboard, several systems charted, the ship mining). See `shots.json`.
 
 ## Layout
 

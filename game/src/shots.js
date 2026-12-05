@@ -103,18 +103,21 @@ function autopilot(state, memory) {
 export function stageShot(name, world) {
   world.reset();
   const state = world.state;
-  if (name !== 'play' && name !== 'mine' && name !== 'end') {
+  if (name !== 'play' && name !== 'mine' && name !== 'end' && name !== 'cover') {
     for (let i = 0; i < START_SECONDS / SAMPLE; i += 1) world.step(SAMPLE, {}, true);
     return { screen: SCREEN_TITLE, best: 0 };
   }
   const memory = { lastKey: '' };
-  const limit = name === 'end' ? END_LIMIT_SECONDS : name === 'mine' ? MINE_SECONDS : PLAY_SECONDS;
+  const limit = name === 'end' ? END_LIMIT_SECONDS : name === 'cover' ? 300 : name === 'mine' ? MINE_SECONDS : PLAY_SECONDS;
   const minedAtStart = state.stats.mined;
   for (let i = 0; i < limit / SAMPLE; i += 1) {
     if (state.status === 'won') break;
     if (state.status === 'lost') break;
     world.step(SAMPLE, autopilot(state, memory), false);
     if (name === 'mine' && state.stats.mined - minedAtStart > 25 && state.mining) break;
+    // Cover: a mid-game frame, not the first minute — several systems charted,
+    // a real ore haul aboard, the ship mining, and a full discovery log.
+    if (name === 'cover' && state.stats.mined >= 60 && state.stats.charted >= 3 && state.mining) break;
     if (name === 'play' && state.stats.mined > 20) break;
   }
   if (state.status === 'won') return { screen: SCREEN_WIN, best: Math.floor(state.ship.ore) };

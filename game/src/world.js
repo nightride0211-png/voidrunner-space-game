@@ -89,7 +89,7 @@ export function createWorld(seed) {
           orbitR: orbit,
           orbitAngle: rng.range(0, TAU),
           orbitSpeed: rng.range(0.02, 0.06) * (rng.next() < 0.5 ? 1 : -1),
-          radius: rng.range(16, 30),
+          radius: rng.range(22, 38),
           color: PLANET_COLORS[Math.floor(rng.next() * PLANET_COLORS.length)],
           ring: rng.next() < 0.3,
           // A rich vein mines twice as fast: a discovery that changes the route.
@@ -176,17 +176,17 @@ export function createWorld(seed) {
     }
 
     const stars = [];
-    for (let i = 0; i < 260; i += 1) {
+    for (let i = 0; i < 560; i += 1) {
       stars.push({
         x: rng.range(0, WORLD.width),
         y: rng.range(0, WORLD.height),
         layer: rng.int(0, 2),
-        size: rng.range(0.6, 2.2),
+        size: rng.range(0.8, 2.8),
         twinkle: rng.range(0, TAU),
       });
     }
     const nebulae = [];
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
       nebulae.push({
         x: rng.range(0, WORLD.width),
         y: rng.range(0, WORLD.height),
